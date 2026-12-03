@@ -1,0 +1,10 @@
+# Malware captures and Suricata output: never commit data/pcaps/
+data/output/
+
+#Python clutter
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets
+.env
