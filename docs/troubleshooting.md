@@ -95,3 +95,33 @@ Top signatures:
 | 2 | ET EXPLOIT_KIT LandUpdate808 Domain in DNS Lookup (aatthews .cfd) |
 
 **Observation:** The noisiest alert (engine anomaly, 10 hits) is probably the least important. The LandUpdate808 hits (2) show a workstation (`10.9.11.135`) looking up a domain tied to a fake-browser-update campaign. *The loudest alert isn't the most dangerous one.* This is the core problem TriageMate is meant to address.
+
+## T9. `data/` showed up in `git status`
+*2026-12-03*
+
+- **Symptom:** `git status` listed `data/` as untracked, so the malware PCAP could have been committed.
+- **Cause:** `.gitignore` had never actually been created.
+- **Fix:** Created `.gitignore` covering `data/pcaps/`, `data/output/`, `.env` and Python clutter.
+- **Lesson:** Always run `git status` before `git add`. Caught before anything reached the public repo.
+
+## T10. "Divergent branches" on `git pull`
+*2026-12-07*
+
+- **Symptom:** `fatal: Need to specify how to reconcile divergent branches.`
+- **Cause:** Files had been uploaded through the GitHub website while a separate local commit existed, so each side had commits the other didn't.
+- **Fix:** `git pull --no-rebase` (merge), then `git rm` to remove the duplicate docs uploaded to the repo root, keeping the `docs/` folder. Set `git config --global pull.rebase false` as the default.
+
+## T11. README links broken after the merge
+*2026-12-07*
+
+- **Symptom:** The README's documentation links returned 404.
+- **Cause:** The README version kept from the merge linked to root paths (`/blob/main/decisions.md`), but the docs live in `docs/`.
+- **Fix:** Switched to relative links (`docs/decisions.md`), which also survive repo renames.
+
+## T12. `NameError` when importing the parser
+*2026-12-07*
+
+- **Symptom:** `python3 -m triagemate.grouping` crashed with `NameError: name 'alerts' is not defined` in `parser.py`.
+- **Cause:** **Importing a module runs all of its top-level code.** A loop at the bottom of `parser.py` sat outside `if __name__ == "__main__":`, so it ran during the import, before `alerts` existed.
+- **Fix:** I indented the code properly 
+- 
