@@ -81,3 +81,26 @@ Format: **Decision → Alternatives → Reason → Trade-off.**
 ## Open decisions (to settle in week 2)
 - **LLM backend:** API (Claude/OpenAI) vs. local (Ollama) vs. API first with local as an option.
 - **Interface:** CLI vs. Streamlit.
+
+
+## D10. Report skipped lines instead of dropping them silently
+*Date: 2026-12-07*
+
+- **Decision:** The parser counts malformed JSON lines and prints one warning after reading the file.
+- **Reason:** A security tool should never lose data without saying so. If a corrupted log caused hundreds of lines to be skipped, silently ignoring them would hide the problem. It's the same lesson as the zero-rules bug (T5): "running" isn't the same as "working".
+
+## D11. Group alerts by `signature_id`
+*Date: 2026-12-07*
+
+- **Decision:** Group alerts into summaries keyed by `signature_id`.
+- **Alternatives considered:**
+  - **`src_ip`:** matches how analysts investigate ("what else did this host do?"), but as the only grouping it mixes noise with real threats in one group, depends on traffic direction (a victim can be the source *or* the destination), has no time limit, and merges users behind NAT/proxies.
+  - **`indicator` (domain):** links different rules about the same threat, but many alerts have no indicator, and shared domains (CDNs) would merge unrelated activity.
+- **Reason:** Simple, predictable, and the standard way to deduplicate alerts. Rule IDs stay stable even when rule text is updated.
+- **Result:** 16 alerts → 4 groups. The real threat (LandUpdate808, 2 alerts, severity 1) sorts to the top, and the loudest group (HTTP header repetition, 10 alerts, severity 3) sorts to the bottom.
+- **Trade-off:** One packet that triggers two rules (e.g. the LandUpdate808 rule and the generic `.cfd` rule) ends up in two separate groups.
+- **Planned (v2):** An incident layer above the groups that links them by **internal host** (whichever IP is private, regardless of direction) or shared indicator, within a time window.
+
+## Known limitations
+- **Timestamps are compared as text.** `first_seen` / `last_seen` use `min`/`max` on timestamp strings, which is correct only when all events share one UTC offset (true for a single PCAP). Combining sensors in different timezones would need proper parsing with `datetime.fromisoformat()`.
+- **Severity ties keep first-seen order.** Groups with equal severity aren't sorted further. A possible tiebreak is alert count, descending
