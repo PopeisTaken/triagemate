@@ -85,3 +85,10 @@ if __name__ == "__main__":
 
     for a in alerts[:3]:
         print(a)
+
+        buckets = {}
+        for alert in alerts:
+            key = (alert["signature_id"], alert["indicator"])
+            if key not in buckets:
+                buckets[key] = []
+                buckets[key].append(alert)
