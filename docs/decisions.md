@@ -104,3 +104,20 @@ Format: **Decision → Alternatives → Reason → Trade-off.**
 ## Known limitations
 - **Timestamps are compared as text.** `first_seen` / `last_seen` use `min`/`max` on timestamp strings, which is correct only when all events share one UTC offset (true for a single PCAP). Combining sensors in different timezones would need proper parsing with `datetime.fromisoformat()`.
 - **Severity ties keep first-seen order.** Groups with equal severity aren't sorted further. A possible tiebreak is alert count, descending
+
+## D12. Claude API as the LLM backend
+*Date: 2026-12-08*
+
+- **Decision:** Use the Claude API (Haiku for development) rather than a local model via Ollama.
+- **Reason:** Much stronger reasoning and more reliable structured output than the small models my laptop can run locally, at a low cost for the whole project.
+- **Security controls:** dedicated project-only key stored in `.env` (gitignored, `chmod 600`), `.env.example` committed as a template, prepaid credit with auto-reload off and a spending limit.
+- **Trade-off:** Alert data isnt only stored in my machine. Ollama is planned as an optional "local/private mode" later on in the project.
+
+## D13. Mask internal IPs before sending data to the API
+*Date: 2026-12-08*
+
+- **Decision:** Replace internal (private) IPs in `src_ips`, `dest_ips` and `indicators` with consistent placeholders (`<INTERNAL_HOST_n>`) before any API call. The real-IP mapping stays local and is used to restore IPs in the results.
+- **Reason:** Internal network details shouldn't be sent to a third party. External IPs and domains are public and kept, because the model needs them as context.
+- **Why `indicators` too:** HTTP `Host` headers can contain a raw IP, so an internal IP could leak through that field.
+- **Why `<...>` placeholders:** without an end marker, `INTERNAL_HOST_1` is the start of `INTERNAL_HOST_10`, so unmasking would silently corrupt IPs once there are 10+ hosts. Verified with a test case.
+- **Known limitation:** internal *hostnames* (e.g. `dc01.corp.local`) aren't masked. Planned: mask configured internal domains.
