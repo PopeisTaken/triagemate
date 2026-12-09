@@ -6,11 +6,12 @@ from anthropic import Anthropic
 from dotenv import load_dotenv
 
 from triagemate.prompts import SYSTEM_PROMPT
+from triagemate.attack import load_techniques, check_technique
 
 load_dotenv()                                  # reads .env into the environment
 MODEL = os.getenv("TRIAGEMATE_MODEL", "claude-haiku-5-5")
 client = Anthropic()                           # picks up ANTHROPIC_API_KEY automatically
-
+TECHNIQUES = load_techniques()                 # loaded from attack.json on first use
 ALLOWED = {
     "verdict": {"malicious", "suspicious", "benign"},
     "severity": {"Low", "Medium", "High", "Critical"},
@@ -49,12 +50,21 @@ def call_llm(prompt):
           f"out: {response.usage.output_tokens}, "
           f"stop: {response.stop_reason}")
 
-    if response.stop_reason != "max_tokens":
+    if response.stop_reason == "max_tokens":
         print("Warning: model: reply was cut off(hit max_tokens)")
 
     return "".join(
         block.text for block in response.content if block.type == "text"
     )
+
+
+def check_technique(technique_id, techniques):
+    """Check the returned technique ID against the loaded technique catalog."""
+    if techniques is None:
+        return []
+    if technique_id not in techniques:
+        return [f"invalid mitre_technique_id: {technique_id}"]
+    return []
 
 
 def parse_and_validate(raw_text):
@@ -101,8 +111,10 @@ def parse_and_validate(raw_text):
         if not isinstance(result["next_steps"], list):
             errors.append("next_steps must be a list")
 
+    errors.extend(check_technique(result.get("mitre_technique_id"), TECHNIQUES))
     # 5. Return result and validation errors
     return result, errors
+
 
 
 if __name__ == "__main__":
